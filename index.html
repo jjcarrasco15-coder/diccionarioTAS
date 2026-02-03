@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Hablamos TAS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+body{background:#000}
+.gold{color:#d4af37}
+.gold-border{border-color:#d4af37}
+.gold-bg{background:#d4af37}
+.highlight{outline:2px solid #d4af37;background:#111}
+img,video{max-width:100%;border-radius:.5rem;margin-top:.5rem}
+</style>
+</head>
+
+<body class="text-white min-h-screen">
+<div class="max-w-6xl mx-auto p-6">
+
+<h1 class="text-4xl font-bold gold mb-8 text-center">Hablamos TAS</h1>
+
+<!-- ================= TAS FORM ================= -->
+<div class="border gold-border rounded-xl p-6 mb-8">
+<h2 class="gold text-xl mb-4">Nueva / Editar TASkill</h2>
+
+<div class="grid md:grid-cols-3 gap-4 mb-4">
+<input id="skillInput" class="p-2 rounded text-black" placeholder="TASkills">
+<textarea id="microInput" class="p-2 rounded text-black" placeholder="MicroTASkills"></textarea>
+
+<div>
+<label class="text-sm gold">TASfamily</label>
+<select id="familySelect" multiple class="w-full p-2 mt-2 rounded text-black"></select>
+</div>
+</div>
+
+<div class="mb-4">
+<label class="text-sm gold">Foto o vídeo</label>
+<input type="file" id="mediaInput" accept="image/*,video/*">
+<div id="mediaPreview"></div>
+<button id="removeMedia" class="hidden text-red-400 text-sm mt-2">Eliminar multimedia</button>
+</div>
+
+<div class="flex gap-3 flex-wrap">
+<button id="saveBtn" class="gold-bg text-black px-4 py-2 rounded font-bold">TAStore</button>
+<button id="manageFamilies" class="border gold-border px-4 py-2 rounded">Gestionar TASfamily</button>
+</div>
+</div>
+
+<!-- ================= SEARCH TAS ================= -->
+<div class="mb-6 flex gap-2">
+<input id="searchInput" class="flex-1 p-2 rounded text-black" placeholder="Buscar TASkill exacta">
+<button id="searchBtn" class="gold-bg text-black px-4 rounded font-bold">Buscar</button>
+</div>
+
+<!-- ================= EXPORT TAS ================= -->
+<div class="flex gap-3 flex-wrap mb-6">
+<button id="exportJSONBtn" class="border gold-border px-4 py-2 rounded gold">Exportar JSON</button>
+<button id="exportPDFBtn" class="border gold-border px-4 py-2 rounded gold">Exportar PDF</button>
+<label class="border gold-border px-4 py-2 rounded gold cursor-pointer">
+Importar JSON
+<input type="file" id="importJSON" accept=".json" class="hidden">
+</label>
+</div>
+
+<!-- ================= ALPHABET ================= -->
+<div class="grid grid-cols-5 gap-4 mb-6">
+<script>
+"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(l=>{
+document.write(`<button onclick="showLetter('${l}')" class="w-14 h-14 rounded-full border gold-border gold text-xl font-bold hover:gold-bg hover:text-black transition">${l}</button>`);
+});
+</script>
+</div>
+
+<button id="openDictionary" class="block mx-auto mb-10 border gold-border px-6 py-2 rounded gold">
+Diccionario TAS
+</button>
+
+<div id="letterView"></div>
+
+<!-- ================= DICCIONARIO MODAL ================= -->
+<div id="dictionaryModal" class="fixed inset-0 bg-black bg-opacity-90 hidden flex items-center justify-center z-50">
+<div class="bg-black border gold-border rounded-xl p-6 max-w-3xl w-full max-h-[80vh] overflow-y-auto">
+<h2 class="gold text-2xl mb-4">Diccionario TAS</h2>
+<div id="dictionaryList"></div>
+<button onclick="closeDictionary()" class="mt-4 border gold-border px-4 py-2 rounded">Cerrar</button>
+</div>
+</div>
+
+<!-- ================= GROUP TASTALK ================= -->
+<div class="mt-20 border-t gold-border pt-10">
+<h2 class="text-3xl gold font-bold mb-6 text-center">Group TAStalk</h2>
+
+<div class="border gold-border rounded-xl p-6 mb-6">
+<input id="groupName" class="w-full p-2 mb-3 rounded text-black" placeholder="TAStalk">
+<textarea id="groupSkills" class="w-full p-2 rounded text-black" placeholder="TASkills (una por línea)"></textarea>
+<div class="flex gap-3 mt-4">
+<button id="saveGroup" class="gold-bg text-black px-4 py-2 rounded font-bold">Guardar GroupTAS</button>
+<button id="cancelGroup" class="border gold-border px-4 py-2 rounded">Cancelar</button>
+</div>
+</div>
+
+<div class="mb-6 flex gap-2">
+<input id="groupSearchInput" class="flex-1 p-2 rounded text-black" placeholder="Buscar GroupTAStalk">
+<button id="groupSearchBtn" class="gold-bg text-black px-4 rounded font-bold">Buscar</button>
+</div>
+
+<div class="flex gap-3 flex-wrap mb-6">
+<button id="exportGroupJSON" class="border gold-border px-4 py-2 rounded gold">Exportar Group JSON</button>
+<button id="exportGroupPDF" class="border gold-border px-4 py-2 rounded gold">Exportar Group PDF</button>
+<label class="border gold-border px-4 py-2 rounded gold cursor-pointer">
+Importar Group JSON
+<input type="file" id="importGroupJSON" accept=".json" class="hidden">
+</label>
+</div>
+
+<div id="groupList"></div>
+</div>
+
+<div class="mt-20 text-center gold text-lg tracking-widest pb-10">
+TRABAJO · AMBICIÓN · SUPERACIÓN
+</div>
+
+</div>
+
+<script>
+/* ================= STATE ================= */
+let dictionary = JSON.parse(localStorage.getItem("tasDictionary")) || {};
+let families = JSON.parse(localStorage.getItem("tasFamilies")) || ["FooTASwork"];
+let tasGroups = JSON.parse(localStorage.getItem("tasGroups")) || [];
+let editRef = null;
+let editingGroupId = null;
+let mediaData = null;
+let filteredGroups = null;
+
+/* ================= FAMILIES ================= */
+function renderFamilies(){
+  familySelect.innerHTML="";
+  families.forEach(f=>familySelect.innerHTML+=`<option value="${f}">${f}</option>`);
+}
+renderFamilies();
+
+manageFamilies.onclick=()=>{
+  const a=prompt("ADD / EDIT / DELETE").toUpperCase();
+  if(a==="ADD"){const n=prompt("Nueva"); if(n) families.push(n);}
+  if(a==="EDIT"){const o=prompt("Actual"); const n=prompt("Nuevo"); families=families.map(f=>f===o?n:f);}
+  if(a==="DELETE"){const n=prompt("Eliminar"); families=families.filter(f=>f!==n);}
+  localStorage.setItem("tasFamilies",JSON.stringify(families));
+  renderFamilies();
+};
+
+/* ================= MEDIA ================= */
+mediaInput.onchange=e=>{
+  const file=e.target.files[0];
+  if(!file) return;
+  const r=new FileReader();
+  r.onload=()=>{
+    mediaData={type:file.type,data:r.result};
+    mediaPreview.innerHTML=file.type.startsWith("image")
+      ?`<img src="${r.result}">`
+      :`<video src="${r.result}" controls></video>`;
+    removeMedia.classList.remove("hidden");
+  };
+  r.readAsDataURL(file);
+};
+removeMedia.onclick=()=>{
+  mediaData=null;
+  mediaPreview.innerHTML="";
+  mediaInput.value="";
+  removeMedia.classList.add("hidden");
+};
+
+/* ================= SAVE TAS ================= */
+saveBtn.onclick=()=>{
+  const skill=skillInput.value.trim();
+  const micro=microInput.value.trim();
+  const fam=[...familySelect.selectedOptions].map(o=>o.value);
+  if(!skill||!micro||!fam.length) return alert("Completa todo");
+
+  const l=skill[0].toUpperCase();
+  dictionary[l]=dictionary[l]||[];
+
+  if(editRef){
+    dictionary[editRef.l][editRef.i]={skill,micro,families:fam,media:mediaData};
+    editRef=null;
+  }else{
+    dictionary[l].push({skill,micro,families:fam,media:mediaData});
+  }
+
+  localStorage.setItem("tasDictionary",JSON.stringify(dictionary));
+  skillInput.value=""; microInput.value="";
+  mediaPreview.innerHTML=""; mediaData=null;
+  removeMedia.classList.add("hidden");
+};
+
+/* ================= SEARCH TAS EXACT ================= */
+searchBtn.onclick=()=>{
+  const q=searchInput.value.trim().toLowerCase();
+  for(const l in dictionary){
+    const item=dictionary[l].find(i=>i.skill.toLowerCase()===q);
+    if(item){
+      showLetter(l);
+      setTimeout(()=>{
+        const el=document.getElementById(`taskill-${item.skill}`);
+        el.classList.add("highlight");
+        el.scrollIntoView({behavior:"smooth",block:"center"});
+      },100);
+      return;
+    }
+  }
+  alert("No existe ninguna TASkill con ese nombre");
+};
+
+/* ================= LETTER VIEW ================= */
+function showLetter(l){
+  const list=[...(dictionary[l]||[])].sort((a,b)=>a.skill.localeCompare(b.skill));
+  letterView.innerHTML=`<h2 class="gold text-2xl mb-3">Letra ${l}</h2>`;
+  list.forEach(i=>{
+    letterView.innerHTML+=`
+    <div id="taskill-${i.skill}" class="border gold-border p-4 rounded mb-3">
+      <strong class="gold">${i.skill}</strong>
+      <p>${i.micro}</p>
+      ${i.media?(i.media.type.startsWith("image")
+        ?`<img src="${i.media.data}">`
+        :`<video src="${i.media.data}" controls></video>`):""}
+      <div class="flex gap-3 text-xs mt-2">
+        <button onclick="editItem('${l}','${i.skill}')" class="gold">Editar</button>
+        <button onclick="deleteItem('${l}','${i.skill}')" class="text-red-400">Eliminar</button>
+      </div>
+    </div>`;
+  });
+}
+function editItem(l,skill){
+  const i=dictionary[l].findIndex(x=>x.skill===skill);
+  const d=dictionary[l][i];
+  skillInput.value=d.skill;
+  microInput.value=d.micro;
+  mediaData=d.media||null;
+  mediaPreview.innerHTML=d.media
+    ?(d.media.type.startsWith("image")
+      ?`<img src="${d.media.data}">`
+      :`<video src="${d.media.data}" controls></video>`):"";
+  removeMedia.classList.toggle("hidden",!d.media);
+  [...familySelect.options].forEach(o=>o.selected=d.families.includes(o.value));
+  editRef={l,i};
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function deleteItem(l,skill){
+  dictionary[l]=dictionary[l].filter(x=>x.skill!==skill);
+  localStorage.setItem("tasDictionary",JSON.stringify(dictionary));
+  showLetter(l);
+}
+
+/* ================= DICCIONARIO ================= */
+openDictionary.onclick=()=>{
+  dictionaryModal.classList.remove("hidden");
+  dictionaryList.innerHTML="";
+  Object.values(dictionary).flat().sort((a,b)=>a.skill.localeCompare(b.skill))
+    .forEach(i=>{
+      dictionaryList.innerHTML+=`
+      <div class="border gold-border p-3 rounded mb-2">
+        <strong class="gold">${i.skill}</strong>
+        <p>${i.micro}</p>
+      </div>`;
+    });
+};
+function closeDictionary(){dictionaryModal.classList.add("hidden");}
+
+/* ================= EXPORT TAS (FUNCIONES FINALES) ================= */
+exportJSONBtn.onclick=()=>{
+  const data = JSON.stringify(dictionary, null, 2);
+  const blob = new Blob([data], {type:"application/json"});
+  download(blob, "Hablamos_TAS_Diccionario.json");
+};
+
+exportPDFBtn.onclick=()=>{
+  const all = Object.values(dictionary).flat()
+    .sort((a,b)=>a.skill.localeCompare(b.skill));
+
+  const w = window.open("");
+  w.document.write("<h1>Diccionario TAS</h1>");
+  all.forEach(i=>{
+    w.document.write(`<p><strong>${i.skill}</strong><br>${i.micro}</p><hr>`);
+  });
+  w.print();
+  w.close();
+};
+
+/* ================= GROUP SEARCH ================= */
+groupSearchBtn.onclick=()=>{
+  const q=groupSearchInput.value.toLowerCase();
+  filteredGroups=q
+    ?tasGroups.filter(g=>g.tastalk.toLowerCase().includes(q)||g.tasksills.some(t=>t.toLowerCase().includes(q)))
+    :null;
+  renderGroups();
+};
+
+/* ================= GROUP CRUD ================= */
+function renderGroups(){
+  const list=(filteredGroups||tasGroups).slice().sort((a,b)=>a.tastalk.localeCompare(b.tastalk));
+  groupList.innerHTML="";
+  list.forEach(g=>{
+    groupList.innerHTML+=`
+    <div class="border gold-border rounded mb-4">
+      <div class="p-4 cursor-pointer gold font-bold text-xl" onclick="toggleGroup('${g.id}')">${g.tastalk}</div>
+      <div id="group-${g.id}" class="hidden p-4 border-t gold-border">
+        <ul class="list-disc pl-5 mb-3">${g.tasksills.map(t=>`<li>${t}</li>`).join("")}</ul>
+        <div class="flex gap-3 text-sm">
+          <button onclick="exportSingleGroupPDF('${g.id}')" class="gold">PDF</button>
+          <button onclick="editGroup('${g.id}')" class="gold">Editar</button>
+          <button onclick="deleteGroup('${g.id}')" class="text-red-400">Eliminar</button>
+        </div>
+      </div>
+    </div>`;
+  });
+}
+renderGroups();
+
+function toggleGroup(id){
+  document.getElementById("group-"+id).classList.toggle("hidden");
+}
+
+saveGroup.onclick=()=>{
+  const name=groupName.value.trim();
+  const skills=groupSkills.value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!name||!skills.length) return alert("Completa todo");
+
+  if(editingGroupId){
+    const g=tasGroups.find(x=>x.id===editingGroupId);
+    g.tastalk=name;
+    g.tasksills=skills;
+    editingGroupId=null;
+  }else{
+    tasGroups.push({id:crypto.randomUUID(),tastalk:name,tasksills:skills});
+  }
+
+  localStorage.setItem("tasGroups",JSON.stringify(tasGroups));
+  groupName.value="";
+  groupSkills.value="";
+  renderGroups();
+};
+
+cancelGroup.onclick=()=>{
+  editingGroupId=null;
+  groupName.value="";
+  groupSkills.value="";
+};
+
+function editGroup(id){
+  const g=tasGroups.find(x=>x.id===id);
+  groupName.value=g.tastalk;
+  groupSkills.value=g.tasksills.join("\n");
+  editingGroupId=id;
+}
+function deleteGroup(id){
+  tasGroups=tasGroups.filter(g=>g.id!==id);
+  localStorage.setItem("tasGroups",JSON.stringify(tasGroups));
+  renderGroups();
+}
+
+/* ================= GROUP EXPORT ================= */
+exportGroupJSON.onclick=()=>download(
+  new Blob([JSON.stringify(tasGroups,null,2)],{type:"application/json"}),
+  "GroupTAStalk.json"
+);
+
+exportGroupPDF.onclick=()=>{
+  const w=window.open("");
+  w.document.write("<h1>Group TAStalk</h1>");
+  tasGroups.forEach(g=>{
+    w.document.write(`<h2>${g.tastalk}</h2><ul>${g.tasksills.map(t=>`<li>${t}</li>`).join("")}</ul>`);
+  });
+  w.print();
+  w.close();
+};
+
+function exportSingleGroupPDF(id){
+  const g=tasGroups.find(x=>x.id===id);
+  const w=window.open("");
+  w.document.write(`<h1>${g.tastalk}</h1><ul>${g.tasksills.map(t=>`<li>${t}</li>`).join("")}</ul>`);
+  w.print();
+  w.close();
+}
+
+importGroupJSON.onchange=e=>{
+  const r=new FileReader();
+  r.onload=()=>{
+    JSON.parse(r.result).forEach(g=>{
+      if(!tasGroups.some(x=>x.tastalk===g.tastalk)){
+        tasGroups.push({id:crypto.randomUUID(),tastalk:g.tastalk,tasksills:g.tasksills});
+      }
+    });
+    localStorage.setItem("tasGroups",JSON.stringify(tasGroups));
+    renderGroups();
+  };
+  r.readAsText(e.target.files[0]);
+};
+
+/* ================= UTILS ================= */
+function download(blob,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=name;
+  a.click();
+}
+</script>
+
+</body>
+</html>
